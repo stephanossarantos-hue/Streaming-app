@@ -165,6 +165,8 @@ jobs:
           root = tree.getroot()
           android = "{http://schemas.android.com/apk/res/android}"
 
+          root.set("xmlns:android", "http://schemas.android.com/apk/res/android")
+
           permissions = [
               "android.permission.INTERNET",
               "android.permission.CAMERA",
