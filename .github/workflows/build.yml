@@ -62,19 +62,42 @@ jobs:
           sed -i 's/targetSdkVersion = 35/targetSdkVersion = 34/' android/variables.gradle
 
       - name: Create the app icon
-        if: ${{ hashFiles('icon.png') != '' && hashFiles('icon-foreground.png') != '' }}
         working-directory: app
         run: |
           python -m pip install pillow
-          cp ../icon.png ../icon-foreground.png .
+          cp ../icon.png ../icon-foreground.png . || true
           python - <<'PY'
           from PIL import Image, ImageDraw
           import os
+
+          def lens(S, bg, k):
+              N = S * 4
+              im = Image.new('RGBA', (N, N), bg)
+              d = ImageDraw.Draw(im)
+              c = N / 2
+              for r, w, a in ((0.38, 0.06, 255), (0.27, 0.035, 150), (0.19, 0.02, 90)):
+                  r *= N * k
+                  d.ellipse((c - r, c - r, c + r, c + r), outline=(47, 211, 192, a), width=int(w * N * k))
+              r = N * 0.12 * k
+              d.ellipse((c - r, c - r, c + r, c + r), fill=(255, 82, 71, 255))
+              r = N * 0.028 * k
+              x = c - N * 0.04 * k
+              y = c - N * 0.045 * k
+              d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 200))
+              return im.resize((S, S), Image.LANCZOS)
+
+          if os.path.exists('icon.png') and os.path.exists('icon-foreground.png'):
+              print('ICON: using icon.png and icon-foreground.png from the repo')
+              icon = Image.open('icon.png').convert('RGBA')
+              foreground = Image.open('icon-foreground.png').convert('RGBA')
+          else:
+              print('ICON: repo icon files not found, drawing the Lens icon instead')
+              icon = lens(1024, (7, 9, 12, 255), 1.0)
+              foreground = lens(1024, (0, 0, 0, 0), 0.82)
+
           res = 'android/app/src/main/res'
           legacy = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
           fg = {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432}
-          icon = Image.open('icon.png').convert('RGBA')
-          foreground = Image.open('icon-foreground.png').convert('RGBA')
           for d, sz in legacy.items():
               p = f'{res}/mipmap-{d}'
               os.makedirs(p, exist_ok=True)
@@ -94,7 +117,9 @@ jobs:
           for n in ('ic_launcher', 'ic_launcher_round'):
               open(f'{res}/mipmap-anydpi-v26/{n}.xml', 'w').write(adaptive)
           open(f'{res}/values/ic_launcher_background.xml', 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#07090C</color>\n</resources>\n')
+          print('ICON: done')
           PY
+          ls -la android/app/src/main/res/mipmap-xxxhdpi
 
       - name: Accept Android licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
