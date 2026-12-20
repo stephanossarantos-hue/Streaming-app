@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="icon.png" width="128" alt="LiveCastBasts icon">
+  <img src="icon-foreground.png" width="160" alt="LiveCastBasts icon">
 </p>
 
 <h1 align="center">LiveCastBasts</h1>
