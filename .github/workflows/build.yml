@@ -1,294 +1,310 @@
 name: Build LiveCastBasts APK
-on: workflow_dispatch: push: branches: - main - master tags: - "v*"
-permissions: contents: write
-jobs: build: name: Build Android APK runs-on: ubuntu-latest
-steps:
-  - name: Checkout repository
-    uses: actions/checkout@v4
 
-  - name: Check application files
-    run: |
-      test -f index.html || {
-        echo "ERROR: index.html must exist in the repository root."
-        exit 1
-      }
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
 
-  - name: Set up Node.js
-    uses: actions/setup-node@v4
-    with:
-      node-version: "20"
-      cache: npm
+permissions:
+  contents: write
 
-  - name: Set up Python
-    uses: actions/setup-python@v5
-    with:
-      python-version: "3.12"
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
 
-  - name: Set up Java
-    uses: actions/setup-java@v4
-    with:
-      distribution: temurin
-      java-version: "21"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-  - name: Create Capacitor project
-    shell: bash
-    run: |
-      mkdir -p www
-      cp index.html www/index.html
+      - name: Check application files
+        run: |
+          test -f index.html || {
+            echo "ERROR: index.html must exist in the repository root."
+            exit 1
+          }
 
-      cat > package.json <<'EOF'
-      {
-        "name": "livecastbasts",
-        "version": "1.0.0",
-        "private": true,
-        "description": "Stagehand Live Studio",
-        "scripts": {
-          "build": "echo Capacitor web assets are ready"
-        },
-        "dependencies": {
-          "@capacitor/core": "^7.0.0",
-          "@capacitor/android": "^7.0.0"
-        },
-        "devDependencies": {
-          "@capacitor/cli": "^7.0.0"
-        }
-      }
-      EOF
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
 
-      npm install
-      npx cap init LiveCastBasts com.livecastbasts.app --web-dir=www
-      npx cap add android
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-  - name: Add Android streaming library and repositories
-    shell: bash
-    run: |
-      python - <<'PY'
-      from pathlib import Path
-      import re
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
 
-      settings = Path("android/settings.gradle")
-      if not settings.exists():
-          settings = Path("android/settings.gradle.kts")
+      - name: Create Capacitor project
+        shell: bash
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
 
-      if not settings.exists():
-          raise SystemExit("Could not find Android settings.gradle")
+          cat > package.json <<'EOF'
+          {
+            "name": "livecastbasts",
+            "version": "1.0.0",
+            "private": true,
+            "description": "Stagehand Live Studio",
+            "scripts": {
+              "build": "echo Capacitor web assets are ready"
+            },
+            "dependencies": {
+              "@capacitor/core": "^7.0.0",
+              "@capacitor/android": "^7.0.0"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "^7.0.0"
+            }
+          }
+          EOF
 
-      text = settings.read_text()
-      jitpack_groovy = "maven { url 'https://jitpack.io' }"
-      jitpack_kotlin = 'maven { url = uri("https://jitpack.io") }'
+          npm install
+          npx cap init LiveCastBasts com.livecastbasts.app --web-dir=www
+          npx cap add android
 
-      if "dependencyResolutionManagement" in text:
-          if settings.suffix == ".kts":
-              if "https://jitpack.io" not in text:
+      - name: Add Android streaming library and repositories
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          settings = Path("android/settings.gradle")
+          if not settings.exists():
+              settings = Path("android/settings.gradle.kts")
+
+          if not settings.exists():
+              raise SystemExit("Could not find Android settings.gradle")
+
+          text = settings.read_text()
+          jitpack_groovy = "maven { url 'https://jitpack.io' }"
+          jitpack_kotlin = 'maven { url = uri("https://jitpack.io") }'
+
+          if "dependencyResolutionManagement" in text:
+              if settings.suffix == ".kts":
+                  if "https://jitpack.io" not in text:
+                      text = re.sub(
+                          r"(repositories\s*\{)",
+                          r'\1\n        maven { url = uri("https://jitpack.io") }',
+                          text,
+                          count=1
+                      )
+              elif "https://jitpack.io" not in text:
                   text = re.sub(
                       r"(repositories\s*\{)",
-                      r'\1\n        maven { url = uri("https://jitpack.io") }',
+                      r"\1\n        maven { url 'https://jitpack.io' }",
                       text,
                       count=1
                   )
-          elif "https://jitpack.io" not in text:
-              text = re.sub(
-                  r"(repositories\s*\{)",
-                  r"\1\n        maven { url 'https://jitpack.io' }",
-                  text,
-                  count=1
-              )
-      else:
-          # Capacitor's generated project normally uses dependencyResolutionManagement.
-          # Add a repository block if the template does not provide one.
-          if settings.suffix == ".kts":
-              text += '\n\ndependencyResolutionManagement {\n    repositories {\n        google()\n        mavenCentral()\n        maven { url = uri("https://jitpack.io") }\n    }\n}\n'
           else:
-              text += "\n\ndependencyResolutionManagement {\n    repositories {\n        google()\n        mavenCentral()\n        maven { url 'https://jitpack.io' }\n    }\n}\n"
-      settings.write_text(text)
+              # Capacitor's generated project normally uses dependencyResolutionManagement.
+              # Add a repository block if the template does not provide one.
+              if settings.suffix == ".kts":
+                  text += '\n\ndependencyResolutionManagement {\n    repositories {\n        google()\n        mavenCentral()\n        maven { url = uri("https://jitpack.io") }\n    }\n}\n'
+              else:
+                  text += "\n\ndependencyResolutionManagement {\n    repositories {\n        google()\n        mavenCentral()\n        maven { url 'https://jitpack.io' }\n    }\n}\n"
+          settings.write_text(text)
 
-      gradle = Path("android/app/build.gradle")
-      if not gradle.exists():
-          gradle = Path("android/app/build.gradle.kts")
-      if not gradle.exists():
-          raise SystemExit("Could not find app-level Gradle build file")
+          gradle = Path("android/app/build.gradle")
+          if not gradle.exists():
+              gradle = Path("android/app/build.gradle.kts")
+          if not gradle.exists():
+              raise SystemExit("Could not find app-level Gradle build file")
 
-      g = gradle.read_text()
-      dependency = (
-          'implementation "com.github.pedroSG94.RootEncoder:library:2.8.2"'
-          if gradle.suffix == ".gradle"
-          else 'implementation("com.github.pedroSG94.RootEncoder:library:2.8.2")'
-      )
-      if "RootEncoder:library" not in g:
-          match = re.search(r"dependencies\s*\{", g)
-          if not match:
-              raise SystemExit("Could not find dependencies block in app Gradle file")
-          insert_at = match.end()
-          g = g[:insert_at] + "\n    " + dependency + g[insert_at:]
-      gradle.write_text(g)
-      PY
-
-  - name: Configure Android permissions and app label
-    shell: bash
-    run: |
-      python - <<'PY'
-      from pathlib import Path
-      import xml.etree.ElementTree as ET
-
-      manifest = Path("android/app/src/main/AndroidManifest.xml")
-      tree = ET.parse(manifest)
-      root = tree.getroot()
-      android = "{http://schemas.android.com/apk/res/android}"
-
-      permissions = [
-          "android.permission.INTERNET",
-          "android.permission.CAMERA",
-          "android.permission.RECORD_AUDIO",
-          "android.permission.MODIFY_AUDIO_SETTINGS",
-          "android.permission.FOREGROUND_SERVICE",
-          "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
-          "android.permission.POST_NOTIFICATIONS",
-          "android.permission.WAKE_LOCK"
-      ]
-
-      existing = {
-          item.get(android + "name")
-          for item in root.findall("uses-permission")
-      }
-      for permission in permissions:
-          if permission not in existing:
-              node = ET.Element("uses-permission")
-              node.set(android + "name", permission)
-              root.insert(0, node)
-
-      application = root.find("application")
-      if application is not None:
-          application.set(android + "label", "LiveCastBasts")
-          application.set(android + "usesCleartextTraffic", "true")
-
-      tree.write(manifest, encoding="utf-8", xml_declaration=True)
-      PY
-
-  - name: Generate launcher icons
-    run: |
-      python - <<'PY'
-      from pathlib import Path
-      from PIL import Image, ImageDraw
-      import math
-
-      base = Path("android/app/src/main/res")
-      sizes = {
-          "mipmap-mdpi": 48,
-          "mipmap-hdpi": 72,
-          "mipmap-xhdpi": 96,
-          "mipmap-xxhdpi": 144,
-          "mipmap-xxxhdpi": 192
-      }
-
-      for folder, size in sizes.items():
-          target = base / folder
-          target.mkdir(parents=True, exist_ok=True)
-          image = Image.new("RGBA", (size, size), (41, 45, 51, 255))
-          draw = ImageDraw.Draw(image)
-          margin = int(size * 0.16)
-          draw.rounded_rectangle(
-              (margin, margin, size - margin, size - margin),
-              radius=int(size * 0.19),
-              fill=(54, 199, 181, 255)
+          g = gradle.read_text()
+          dependency = (
+              'implementation "com.github.pedroSG94.RootEncoder:library:2.8.2"'
+              if gradle.suffix == ".gradle"
+              else 'implementation("com.github.pedroSG94.RootEncoder:library:2.8.2")'
           )
-          # Simple white broadcast mark.
-          cx, cy = size // 2, size // 2
-          r = int(size * 0.10)
-          draw.ellipse((cx-r, cy-r, cx+r, cy+r), fill=(8, 35, 31, 255))
-          for scale in (0.25, 0.39):
-              box = int(size * scale)
-              draw.arc(
-                  (cx-box, cy-box, cx+box, cy+box),
-                  start=215, end=325, fill=(8, 35, 31, 255),
-                  width=max(2, int(size * 0.045))
+          if "RootEncoder:library" not in g:
+              match = re.search(r"dependencies\s*\{", g)
+              if not match:
+                  raise SystemExit("Could not find dependencies block in app Gradle file")
+              insert_at = match.end()
+              g = g[:insert_at] + "\n    " + dependency + g[insert_at:]
+          gradle.write_text(g)
+          PY
+
+      - name: Configure Android permissions and app label
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+
+          permissions = [
+              "android.permission.INTERNET",
+              "android.permission.CAMERA",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.WAKE_LOCK"
+          ]
+
+          existing = {
+              item.get(android + "name")
+              for item in root.findall("uses-permission")
+          }
+          for permission in permissions:
+              if permission not in existing:
+                  node = ET.Element("uses-permission")
+                  node.set(android + "name", permission)
+                  root.insert(0, node)
+
+          application = root.find("application")
+          if application is not None:
+              application.set(android + "label", "LiveCastBasts")
+              application.set(android + "usesCleartextTraffic", "true")
+
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          PY
+
+      - name: Generate launcher icons
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+          import math
+
+          base = Path("android/app/src/main/res")
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192
+          }
+
+          for folder, size in sizes.items():
+              target = base / folder
+              target.mkdir(parents=True, exist_ok=True)
+              image = Image.new("RGBA", (size, size), (41, 45, 51, 255))
+              draw = ImageDraw.Draw(image)
+              margin = int(size * 0.16)
+              draw.rounded_rectangle(
+                  (margin, margin, size - margin, size - margin),
+                  radius=int(size * 0.19),
+                  fill=(54, 199, 181, 255)
               )
-          image.save(target / "ic_launcher.png")
-          image.save(target / "ic_launcher_round.png")
-      PY
+              # Simple white broadcast mark.
+              cx, cy = size // 2, size // 2
+              r = int(size * 0.10)
+              draw.ellipse((cx-r, cy-r, cx+r, cy+r), fill=(8, 35, 31, 255))
+              for scale in (0.25, 0.39):
+                  box = int(size * scale)
+                  draw.arc(
+                      (cx-box, cy-box, cx+box, cy+box),
+                      start=215, end=325, fill=(8, 35, 31, 255),
+                      width=max(2, int(size * 0.045))
+                  )
+              image.save(target / "ic_launcher.png")
+              image.save(target / "ic_launcher_round.png")
+          PY
 
-  - name: Add Overlay Capacitor plugin
-    shell: bash
-    run: |
-      mkdir -p android/app/src/main/java/com/livecastbasts/app
+      - name: Add Overlay Capacitor plugin
+        shell: bash
+        run: |
+          mkdir -p android/app/src/main/java/com/livecastbasts/app
 
-      cat > android/app/src/main/java/com/livecastbasts/app/OverlayPlugin.java <<'EOF'
-      package com.livecastbasts.app;
+          cat > android/app/src/main/java/com/livecastbasts/app/OverlayPlugin.java <<'EOF'
+          package com.livecastbasts.app;
 
-      import android.content.Intent;
-      import android.net.Uri;
-      import android.provider.Settings;
-      import com.getcapacitor.JSObject;
-      import com.getcapacitor.Plugin;
-      import com.getcapacitor.PluginCall;
-      import com.getcapacitor.PluginMethod;
-      import com.getcapacitor.annotation.CapacitorPlugin;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.provider.Settings;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
 
-      @CapacitorPlugin(name = "Overlay")
-      public class OverlayPlugin extends Plugin {
-          @PluginMethod
-          public void canDrawOverlays(PluginCall call) {
-              JSObject result = new JSObject();
-              result.put("granted", Settings.canDrawOverlays(getContext()));
-              call.resolve(result);
-          }
-
-          @PluginMethod
-          public void requestPermission(PluginCall call) {
-              if (!Settings.canDrawOverlays(getContext())) {
-                  Intent intent = new Intent(
-                      Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                      Uri.parse("package:" + getContext().getPackageName())
-                  );
-                  getActivity().startActivity(intent);
+          @CapacitorPlugin(name = "Overlay")
+          public class OverlayPlugin extends Plugin {
+              @PluginMethod
+              public void canDrawOverlays(PluginCall call) {
+                  JSObject result = new JSObject();
+                  result.put("granted", Settings.canDrawOverlays(getContext()));
+                  call.resolve(result);
               }
-              JSObject result = new JSObject();
-              result.put("openedSettings", true);
-              call.resolve(result);
+
+              @PluginMethod
+              public void requestPermission(PluginCall call) {
+                  if (!Settings.canDrawOverlays(getContext())) {
+                      Intent intent = new Intent(
+                          Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                          Uri.parse("package:" + getContext().getPackageName())
+                      );
+                      getActivity().startActivity(intent);
+                  }
+                  JSObject result = new JSObject();
+                  result.put("openedSettings", true);
+                  call.resolve(result);
+              }
           }
-      }
-      EOF
+          EOF
 
-      MAIN="android/app/src/main/java/com/livecastbasts/app/MainActivity.java"
-      if [ ! -f "$MAIN" ]; then
-        echo "ERROR: Capacitor MainActivity.java was not found."
-        exit 1
-      fi
+          MAIN="android/app/src/main/java/com/livecastbasts/app/MainActivity.java"
+          if [ ! -f "$MAIN" ]; then
+            echo "ERROR: Capacitor MainActivity.java was not found."
+            exit 1
+          fi
 
-      cat > "$MAIN" <<'EOF'
-      package com.livecastbasts.app;
+          cat > "$MAIN" <<'EOF'
+          package com.livecastbasts.app;
 
-      import android.os.Bundle;
-      import com.getcapacitor.BridgeActivity;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
 
-      public class MainActivity extends BridgeActivity {
-          @Override
-          public void onCreate(Bundle savedInstanceState) {
-              registerPlugin(OverlayPlugin.class);
-              super.onCreate(savedInstanceState);
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(OverlayPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
           }
-      }
-      EOF
+          EOF
 
-  - name: Sync Capacitor Android project
-    run: npx cap sync android
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
 
-  - name: Build debug APK
-    working-directory: android
-    run: |
-      chmod +x gradlew
-      ./gradlew --no-daemon clean assembleDebug
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon clean assembleDebug
 
-  - name: Upload APK artifact
-    uses: actions/upload-artifact@v4
-    with:
-      name: LiveCastBasts-debug-apk
-      path: android/app/build/outputs/apk/debug/*.apk
-      if-no-files-found: error
-      retention-days: 14
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiveCastBasts-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
-  - name: Publish APK release
-    if: startsWith(github.ref, 'refs/tags/')
-    uses: softprops/action-gh-release@v2
-    with:
-      files: android/app/build/outputs/apk/debug/*.apk
-      generate_release_notes: true
+      - name: Publish APK release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/apk/debug/*.apk
+          generate_release_notes: true
+
