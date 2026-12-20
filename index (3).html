@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stagehand Live Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#292d33">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#292d33;--panel:#343941;--panel2:#3d444e;--ink:#f2f4f7;
+  --muted:#aeb6c1;--line:#505965;--accent:#36c7b5;--onacc:#08231f;
+  --rec:#ef5149;--field:#252a30;--glass:rgba(55,62,72,.88);
+  --shadow:0 12px 30px rgba(0,0,0,.24);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{height:100%;display:flex;flex-direction:column}
+.view{flex:1;min-height:0;position:relative}
+.scroll{overflow-y:auto;padding:20px 16px 30px}
+h1{font-size:25px;line-height:1.15;margin:0 0 5px;letter-spacing:-.03em}
+h2{font-size:18px;margin:0 0 8px}
+h3{font-size:15px;margin:0}
+.sub,.hint{color:var(--muted);font-size:13px;margin:0 0 15px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px;margin:0 0 13px;box-shadow:var(--shadow)}
+.card p{color:var(--muted);font-size:13px;margin:7px 0}
+.head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.head b{flex:1;font-size:16px}
+.logo{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:var(--panel2);font-weight:800;color:var(--accent)}
+label{display:block;color:var(--muted);font-size:12px;font-weight:700;margin:12px 0 5px}
+input,select,textarea{width:100%;min-height:43px;padding:10px 11px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:11px}
+textarea{min-height:75px;resize:vertical}
+input[type=color]{padding:4px;height:44px}
+input[type=range]{padding:0;accent-color:var(--accent)}
+input[type=checkbox]{width:18px;min-height:18px;accent-color:var(--accent)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row>*{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:10px 13px;min-height:42px;border-radius:11px;font-weight:650}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--onacc)}
+.btn.danger{background:#572d31;border-color:#82434a;color:#ffd9d8}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{font-size:12px;padding:7px 10px;min-height:35px}
+.big{width:100%;min-height:50px;padding:13px;border:0;border-radius:14px;background:var(--accent);color:var(--onacc);font-weight:800;font-size:16px}
+.badge{font-size:11px;font-weight:750;border:1px solid var(--line);background:var(--panel2);color:var(--muted);padding:4px 9px;border-radius:20px}
+.badge.ok{color:#71e2cb;border-color:#368e80}.badge.bad{color:#ffaaa5;border-color:#a34a4a}
+nav{display:flex;gap:4px;padding:6px 7px calc(7px + env(safe-area-inset-bottom));background:#22262c;border-top:1px solid var(--line);overflow-x:auto}
+nav button{flex:1;min-width:52px;border:0;border-radius:12px;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:8px 3px;display:flex;flex-direction:column;align-items:center;gap:4px}
+nav button[aria-selected=true]{background:var(--panel2);color:var(--accent)}
+nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#stage{position:absolute;inset:0;background:#000;overflow:hidden}
+#cv{position:absolute;width:100%;height:100%;inset:0;object-fit:contain}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:25px;gap:12px;color:#e8edf2;background:radial-gradient(circle at 50% 35%,#283e4b,#090d12 75%)}
+.empty p{margin:0;max-width:290px}
+.stageTop{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center}
+.pill{background:#171d25d9;color:#fff;border:1px solid #ffffff38;border-radius:22px;padding:8px 12px;font-size:12px;font-weight:700}
+.rail{position:absolute;right:9px;top:62px;display:flex;flex-direction:column;gap:8px}
+.rail button{width:48px;height:46px;border:1px solid #ffffff38;border-radius:13px;background:#171d25d9;color:white;font-size:11px;font-weight:700}
+.stageBottom{position:absolute;left:0;right:0;bottom:0;padding:16px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:linear-gradient(transparent,#000b)}
+.stageBottom button{min-height:47px}
+.stageBottom .go{border:0;border-radius:25px;background:var(--rec);color:white;font-weight:800;padding:0 22px}
+.stageBottom .stageBtn{background:#171d25d9;border:1px solid #ffffff38;color:#fff;border-radius:13px;padding:0 12px}
+#bannerPreview{position:absolute;left:6%;right:6%;bottom:18%;padding:12px;background:#101820dc;border-left:5px solid var(--accent);font-weight:800;display:none}
+#layerPreview{display:none;position:absolute;inset:0;pointer-events:none}
+.previewLayer{position:absolute;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 2px 6px #000;transform:translate(-50%,-50%)}
+#toast{position:fixed;z-index:90;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;text-align:center;pointer-events:none}
+#toast span{display:inline-block;background:#111820;color:#fff;padding:9px 14px;border:1px solid #65717e;border-radius:12px}
+#toast .err{background:#682d32}
+.sheet{display:none;position:fixed;z-index:80;inset:0;overflow:auto;background:var(--bg);padding:calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet.show{display:block}
+.dest{border:1px solid var(--line);border-radius:13px;padding:12px;margin:9px 0;background:var(--panel2)}
+.desthead{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.layerItem{display:flex;gap:8px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);margin:7px 0}
+.layerItem span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.inline{display:flex;align-items:center;gap:8px}
+.inline label{margin:0;flex:1}
+.statusLine{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.statusLine:last-child{border:0}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+.hidden{display:none!important}
+@media(min-width:700px){.scroll{max-width:850px;margin:auto;width:100%}#stage{max-width:850px;left:50%;transform:translateX(-50%);width:100%}}
+</style>
+</head>
+<body>
+<div id="toast" role="status"></div>
+<div class="app">
+<section class="view" id="v-live">
+ <div id="stage">
+  <canvas id="cv" width="720" height="1280"></canvas>
+  <div id="empty" class="empty">
+   <h2>Your live shot</h2>
+   <p>Set up your camera, screen or title card. Your live preview is composed here.</p>
+   <button class="big" id="startBtn" style="max-width:280px">Start camera</button>
+  </div>
+  <div class="stageTop" id="stageTop" hidden><span class="pill" id="previewStatus">PREVIEW</span><button class="pill" id="stopPreview">Stop preview</button></div>
+  <div class="rail" id="stageRail" hidden>
+   <button id="flipBtn">Flip</button><button id="holdBtn">Hold</button><button id="bannerBtn">Banner</button><button id="floatBtn">Float</button>
+  </div>
+  <div id="bannerPreview"></div><div id="layerPreview"></div>
+  <div class="stageBottom" id="stageBottom" hidden>
+   <button class="stageBtn" id="sourceBtn">Camera</button>
+   <button class="stageBtn" id="ratioBtn">9:16</button>
+   <button class="stageBtn" id="recordBtn">Record</button>
+   <button class="go" id="stageGo">Go Live</button>
+  </div>
+ </div>
+</section>
+
+<section class="view scroll" id="v-stream" hidden>
+ <h1>Stream</h1><p class="sub">Configure the broadcast. Direct transmission requires the Android streaming engine.</p>
+ <div class="card">
+  <div class="head"><b>Broadcast status</b><span class="badge" id="streamBadge">Not streaming</span></div>
+  <div class="statusLine"><span>Connection</span><b id="connectionText">Not connected</b></div>
+  <div class="statusLine"><span>Video source</span><b id="sourceText">Camera</b></div>
+  <div class="statusLine"><span>Output</span><b id="outputText">720 × 1280 · 30 FPS</b></div>
+  <label for="streamTitle">Stream title</label><input id="streamTitle" maxlength="120" placeholder="My live broadcast">
+  <label for="streamDescription">Description</label><textarea id="streamDescription" maxlength="500" placeholder="What is this stream about?"></textarea>
+  <div class="row"><button class="btn" id="previewStream">Open preview</button><button class="btn danger" id="endStream" disabled>End stream</button></div>
+  <button class="big" id="startStream" style="margin-top:12px">Go Live</button>
+  <p class="note" style="margin-top:10px">Go Live will only start after the native Streaming plugin is installed and connected. This page will not claim to be broadcasting without a confirmed native response.</p>
+ </div>
+ <div class="card">
+  <h2>Video settings</h2>
+  <div class="grid2"><div><label for="resolution">Resolution</label><select id="resolution"><option value="720">720p</option><option value="1080">1080p</option><option value="480">480p</option></select></div><div><label for="fps">Frame rate</label><select id="fps"><option>30</option><option>24</option><option>60</option></select></div></div>
+  <label for="orientation">Orientation</label><select id="orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="square">Square</option></select>
+  <div class="row"><button class="btn" id="micToggle">Microphone: On</button><button class="btn" id="cameraToggle">Camera: On</button></div>
+ </div>
+ <div class="card">
+  <h2>Broadcast source</h2>
+  <p>Select a source on the Live tab. Android screen capture requires the system screen-sharing consent dialog.</p>
+  <div class="row"><button class="btn" data-source="camera">Camera only</button><button class="btn" data-source="screen">Screen only</button><button class="btn" data-source="mix">Screen + camera</button></div>
+  <p class="note">The combined layout is composed in the preview when browser capture is supported. Reliable Android screen capture and broadcast composition need native implementation.</p>
+ </div>
+</section>
+
+<section class="view scroll" id="v-layers" hidden>
+ <h1>Layers</h1><p class="sub">Add graphics to the composed preview. Layers are also passed to the native stream bridge when available.</p>
+ <div class="card">
+  <h2>Add a layer</h2>
+  <label for="layerText">Text</label><textarea id="layerText" maxlength="180" placeholder="Type your overlay text"></textarea>
+  <div class="grid2"><div><label for="layerType">Layer type</label><select id="layerType"><option value="text">Text overlay</option><option value="lower">Lower third</option><option value="banner">Banner</option><option value="ticker">Scrolling ticker</option></select></div><div><label for="layerSize">Font size</label><input id="layerSize" type="range" min="14" max="72" value="30"></div></div>
+  <div class="grid2"><div><label for="layerColor">Text color</label><input id="layerColor" type="color" value="#ffffff"></div><div><label for="layerBg">Background color</label><input id="layerBg" type="color" value="#15212b"></div></div>
+  <div class="grid2"><div><label for="layerX">Horizontal position</label><input id="layerX" type="range" min="5" max="95" value="50"></div><div><label for="layerY">Vertical position</label><input id="layerY" type="range" min="5" max="95" value="78"></div></div>
+  <label for="layerAlign">Alignment</label><select id="layerAlign"><option value="center">Center</option><option value="left">Left</option><option value="right">Right</option></select>
+  <div class="row"><button class="btn primary" id="addLayer">Add layer</button><button class="btn" id="saveLayout">Save layout</button><button class="btn" id="loadLayout">Load layout</button></div>
+ </div>
+ <div class="card"><div class="head"><b>Layer stack</b><span class="badge" id="layerCount">0 layers</span></div><div id="layerList"><p class="note">No layers yet.</p></div></div>
+ <div class="card"><h2>Banner shortcut</h2><label for="quickBanner">Banner text</label><input id="quickBanner" maxlength="80" placeholder="Announcements or topic"><button class="btn" id="applyBanner" style="margin-top:10px;width:100%">Apply banner</button></div>
+</section>
+
+<section class="view scroll" id="v-acc" hidden>
+ <h1>Accounts</h1><p class="sub">Enter the server URL and stream key supplied by each platform. Keys are stored locally on this device.</p>
+ <div class="card"><div class="head"><span class="logo">T</span><b>Twitch chat</b></div><label for="twCh">Channel name</label><input id="twCh" autocapitalize="off" placeholder="yourchannel"><div class="row"><button class="btn" id="twGo">Connect chat</button><button class="btn" id="twOff">Disconnect</button></div><p class="note" id="chatStatus">Chat disconnected. This is read-only chat access.</p></div>
+ <div id="destinations"></div>
+ <div class="card"><h2>Custom RTMP</h2><label for="customName">Destination name</label><input id="customName" placeholder="My RTMP server"><label for="customUrl">Server URL</label><input id="customUrl" placeholder="rtmp:// or rtmps://"><label for="customKey">Stream key</label><input id="customKey" type="password" autocomplete="off"><button class="btn primary" id="saveCustom" style="margin-top:10px;width:100%">Save custom destination</button></div>
+ <p class="note">Treat stream keys like passwords. Do not send them to anyone or include them in screenshots. For production releases, consider secure native storage rather than browser localStorage.</p>
+</section>
+
+<section class="view scroll" id="v-settings" hidden>
+ <h1>Settings</h1><p class="sub">Device permissions, audio and app preferences.</p>
+ <div class="card"><h2>Audio and camera</h2><div class="row"><button class="btn" id="settingsMic">Microphone: On</button><button class="btn" id="settingsCam">Camera: On</button></div><label for="audioInput">Microphone input</label><select id="audioInput"><option value="">Default microphone</option></select></div>
+ <div class="card"><h2>Permissions</h2><div class="statusLine"><span>Camera</span><span class="badge" id="cameraPermission">Not checked</span></div><div class="statusLine"><span>Microphone</span><span class="badge" id="micPermission">Not checked</span></div><div class="statusLine"><span>Overlay permission</span><span class="badge" id="overlayPermission">Android only</span></div><div class="row"><button class="btn" id="allowCamera">Allow camera</button><button class="btn" id="allowMic">Allow microphone</button><button class="btn" id="allowOverlay">Overlay settings</button></div></div>
+ <div class="card"><h2>App information</h2><p>LiveCastBasts · Stagehand Live Studio</p><p class="note">Direct streaming, persistent screen capture and floating camera composition depend on native Android components. The web interface alone cannot provide those functions.</p><button class="btn" id="clearLocal">Clear saved local settings</button></div>
+</section>
+
+<nav role="tablist" aria-label="Main navigation">
+ <button data-tab="live" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>Live</button>
+ <button data-tab="stream" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4zM8 4h8M9 11l6 2-6 2z"/></svg>Stream</button>
+ <button data-tab="layers" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>Layers</button>
+ <button data-tab="acc" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3"/></svg>Accounts</button>
+ <button data-tab="settings" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 12H2m20 0h-2M12 2v2m0 16v2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg>Settings</button>
+</nav>
+</div>
+
+<div class="sheet" id="recordSheet"><h1>Recording ready</h1><p class="sub">Preview or share the recording.</p><video id="recordVideo" controls playsinline style="width:100%;background:#000;border-radius:14px"></video><button class="big" id="shareRecord">Share recording</button><button class="btn" id="closeRecord" style="width:100%;margin-top:10px">Close</button></div>
+
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const state={source:'camera',ratio:0,facing:'user',camera:null,screen:null,mic:null,running:false,hold:false,micOn:true,cameraOn:true,recording:null,recordChunks:[],recordBlob:null,streaming:false,layers:[],selectedLayer:null,banner:'',twitch:null};
+const ratios=[{w:720,h:1280,label:'9:16'},{w:1280,h:720,label:'16:9'},{w:1000,h:1000,label:'1:1'}];
+const ctx=$('cv').getContext('2d');
+const video=document.createElement('video');video.playsInline=true;video.muted=true;video.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';document.body.appendChild(video);
+const cameraVideo=document.createElement('video');cameraVideo.playsInline=true;cameraVideo.muted=true;cameraVideo.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';document.body.appendChild(cameraVideo);
+let micAudioContext=null,animation=null,toastTimer=null;
+function toast(message,error=false){$('toast').innerHTML='';if(!message)return;const s=document.createElement('span');s.textContent=message;if(error)s.className='err';$('toast').appendChild(s);clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').innerHTML='',3500)}
+function plugin(name){return window.Capacitor?.Plugins?.[name]||null}
+function tab(name){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===name)));['live','stream','layers','acc','settings'].forEach(n=>$('v-'+n).hidden=n!==name)}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));
+function tracksStop(s){s?.getTracks?.().forEach(t=>t.stop())}
+function stopSources(){tracksStop(state.camera);tracksStop(state.screen);state.camera=state.screen=null;video.srcObject=null}
+async function getCamera(){if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera capture is not available in this environment.');state.camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:state.facing,width:{ideal:1280},height:{ideal:720}},audio:false});}
+async function getScreen(){if(!navigator.mediaDevices?.getDisplayMedia)throw Error('Screen capture is not supported by this browser. Android needs a native MediaProjection implementation.');state.screen=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});state.screen.getVideoTracks()[0].addEventListener('ended',()=>{if(state.source!=='camera'){state.source='camera';video.srcObject=state.camera;updateSourceText()}})}
+async function setSource(source){
+ const previous=state.source;try{
+  if(source==='camera'){tracksStop(state.screen);state.screen=null;if(!state.camera)await getCamera();video.srcObject=state.camera;await video.play();}
+  else if(source==='screen'){tracksStop(state.screen);state.screen=null;await getScreen();video.srcObject=state.screen;await video.play();}
+  else if(source==='mix'){if(!state.camera)await getCamera();cameraVideo.srcObject=state.camera;await cameraVideo.play();await getScreen();video.srcObject=state.screen;await video.play();}
+  else if(source==='card'){tracksStop(state.screen);state.screen=null;video.srcObject=null;}
+  state.source=source;updateSourceText();return true;
+ }catch(e){state.source=previous;toast(e.message||'Could not start this source.',true);return false}
+}
+async function startPreview(){
+ if(state.running)return;
+ if(state.source==='camera'&&!state.camera){if(!await setSource('camera'))return}
+ else if(state.source==='screen'||state.source==='mix'){if(!await setSource(state.source))return}
+ if(!state.mic)await startMic(false);
+ state.running=true;$('empty').hidden=true;$('stageTop').hidden=false;$('stageRail').hidden=false;$('stageBottom').hidden=false;
+ $('cv').width=ratios[state.ratio].w;$('cv').height=ratios[state.ratio].h;draw();
+}
+function stopPreview(){state.running=false;if(animation)cancelAnimationFrame(animation);stopSources();$('empty').hidden=false;$('stageTop').hidden=true;$('stageRail').hidden=true;$('stageBottom').hidden=true;video.srcObject=null}
+function updateSourceText(){const labels={camera:'Camera',screen:'Screen',mix:'Screen + camera',card:'Title card'};$('sourceBtn').textContent=labels[state.source];$('sourceText').textContent=labels[state.source]}
+function draw(){
+ if(!state.running)return;
+ const W=$('cv').width,H=$('cv').height,u=Math.min(W,H)/720;
+ ctx.fillStyle='#080b10';ctx.fillRect(0,0,W,H);
+ if(state.hold){ctx.fillStyle='#172631';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font=`700 ${58*u}px system-ui`;ctx.fillText('Be right back',W/2,H/2);ctx.font=`${26*u}px system-ui`;ctx.fillStyle='#b8c6ce';ctx.fillText('Back soon',W/2,H/2+48*u);}
+ else if(state.source==='card'||!video.videoWidth){const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#16424b');g.addColorStop(1,'#111d2b');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font=`700 ${54*u}px system-ui`;ctx.fillText(state.banner||'LiveCastBasts',W/2,H/2,W-60*u);}
+ else{
+  const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s;
+  ctx.save();if(state.source==='camera'&&state.facing==='user'){ctx.translate(W,0);ctx.scale(-1,1)}ctx.drawImage(video,(W-dw)/2,(H-dh)/2,dw,dh);ctx.restore();
+  if(state.source==='mix'&&state.camera&&cameraVideo.videoWidth){const cw=W*.29,ch=cw*cameraVideo.videoHeight/cameraVideo.videoWidth;ctx.save();ctx.fillStyle='#fff';ctx.fillRect(W-cw-20,20,cw+4,ch+4);ctx.drawImage(cameraVideo,W-cw-18,22,cw,ch);ctx.restore()}
+ }
+ state.layers.forEach(layer=>drawLayer(ctx,layer,W,H));
+ animation=requestAnimationFrame(draw);
+}
+function drawLayer(c,l,W,H){
+ const x=W*l.x/100,y=H*l.y/100,size=l.size*(Math.min(W,H)/720);
+ c.save();c.textAlign=l.align;c.textBaseline='middle';c.font=`700 ${size}px system-ui,sans-serif`;
+ const lines=String(l.text||'').split('\n'),lineH=size*1.25,maxW=W*.88;
+ const widths=lines.map(t=>c.measureText(t).width),boxW=Math.min(maxW,Math.max(30,...widths)+28),boxH=lines.length*lineH+18;
+ let left=x-boxW/2;if(l.align==='left')left=x;if(l.align==='right')left=x-boxW;
+ if(l.type!=='text'&&l.type!=='ticker'){c.fillStyle=l.bg+'dd';c.fillRect(left,y-boxH/2,boxW,boxH)}
+ c.fillStyle=l.color;c.textAlign=l.align==='left'?'left':l.align==='right'?'right':'center';
+ const tx=l.align==='left'?left+14:l.align==='right'?left+boxW-14:x;
+ lines.forEach((line,i)=>c.fillText(line,tx,y-(lines.length-1)*lineH/2+i*lineH,maxW));
+ c.restore();
+}
+$('startBtn').onclick=startPreview;$('stopPreview').onclick=stopPreview;
+$('sourceBtn').onclick=async()=>{const order=['camera','screen','mix','card'];const next=order[(order.indexOf(state.source)+1)%order.length];if(await setSource(next))toast('Source: '+next)};
+document.querySelectorAll('[data-source]').forEach(b=>b.onclick=async()=>{if(await setSource(b.dataset.source)){if(!state.running)await startPreview();tab('live')}});
+$('ratioBtn').onclick=()=>{state.ratio=(state.ratio+1)%ratios.length;$('cv').width=ratios[state.ratio].w;$('cv').height=ratios[state.ratio].h;$('ratioBtn').textContent=ratios[state.ratio].label;$('outputText').textContent=$('cv').width+' × '+$('cv').height+' · '+$('fps').value+' FPS'};
+$('flipBtn').onclick=async()=>{state.facing=state.facing==='user'?'environment':'user';tracksStop(state.camera);state.camera=null;if(await setSource('camera'))toast('Camera switched')};
+$('holdBtn').onclick=()=>{state.hold=!state.hold;$('holdBtn').textContent=state.hold?'Resume':'Hold'};
+$('bannerBtn').onclick=()=>{tab('layers');$('quickBanner').focus()};
+$('floatBtn').onclick=async()=>{if(!document.pictureInPictureEnabled){toast('Floating preview is not supported here.',true);return}try{const v=document.createElement('video');v.muted=true;v.srcObject=$('cv').captureStream(30);await v.play();await v.requestPictureInPicture();}catch(e){toast('Could not open floating preview.',true)}};
+async function startMic(showMessage=true){if(state.mic)return;try{state.mic=await navigator.mediaDevices.getUserMedia({audio:true});if(showMessage)toast('Microphone enabled')}catch(e){if(showMessage)toast('Microphone permission was not granted.',true)}}
+function setMic(on){state.micOn=on;if(state.mic)state.mic.getAudioTracks().forEach(t=>t.enabled=on);$('micToggle').textContent='Microphone: '+(on?'On':'Off');$('settingsMic').textContent='Microphone: '+(on?'On':'Off')}
+function setCamera(on){state.cameraOn=on;if(state.camera)state.camera.getVideoTracks().forEach(t=>t.enabled=on);$('cameraToggle').textContent='Camera: '+(on?'On':'Off');$('settingsCam').textContent='Camera: '+(on?'On':'Off')}
+$('micToggle').onclick=$('settingsMic').onclick=()=>setMic(!state.micOn);$('cameraToggle').onclick=$('settingsCam').onclick=()=>setCamera(!state.cameraOn);
+$('fps').onchange=$('resolution').onchange=()=>{$('outputText').textContent=$('resolution').value+'p · '+$('fps').value+' FPS'};
+$('orientation').onchange=()=>{const r=$('orientation').value;state.ratio=r==='landscape'?1:r==='square'?2:0;$('cv').width=ratios[state.ratio].w;$('cv').height=ratios[state.ratio].h;$('ratioBtn').textContent=ratios[state.ratio].label;$('outputText').textContent=ratios[state.ratio].w+' × '+ratios[state.ratio].h+' · '+$('fps').value+' FPS'};
+
+/* Recording uses the composed canvas and microphone. */
+let recorder=null,recordUrl=null;
+function startRecording(){
+ if(!state.running){toast('Start the preview first.',true);return}
+ if(!window.MediaRecorder){toast('Recording is not supported by this browser.',true);return}
+ try{const tracks=$('cv').captureStream(Number($('fps').value)).getTracks();if(state.mic&&state.micOn)tracks.push(...state.mic.getAudioTracks());const stream=new MediaStream(tracks);recorder=new MediaRecorder(stream);state.recordChunks=[];recorder.ondataavailable=e=>{if(e.data.size)state.recordChunks.push(e.data)};recorder.onstop=()=>{state.recordBlob=new Blob(state.recordChunks,{type:recorder.mimeType||'video/webm'});if(recordUrl)URL.revokeObjectURL(recordUrl);recordUrl=URL.createObjectURL(state.recordBlob);$('recordVideo').src=recordUrl;$('recordSheet').classList.add('show');$('recordBtn').textContent='Record'};recorder.start(1000);$('recordBtn').textContent='Stop recording';toast('Recording started')}catch(e){toast('Could not start recording.',true)}
+}
+function stopRecording(){if(recorder&&recorder.state==='recording')recorder.stop()}
+$('recordBtn').addEventListener('click',()=>recorder?.state==='recording'?stopRecording():startRecording());
+$('closeRecord').onclick=()=>$('recordSheet').classList.remove('show');
+$('shareRecord').onclick=async()=>{if(!state.recordBlob)return;try{const f=new File([state.recordBlob],'livecastbasts-recording.webm',{type:state.recordBlob.type});if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else toast('File sharing is not available in this browser.',true)}catch(e){toast('Could not share recording.',true)}};
+
+/* Layer editor and preview. */
+function readLayer(){return{text:$('layerText').value.trim(),type:$('layerType').value,size:Number($('layerSize').value),color:$('layerColor').value,bg:$('layerBg').value,x:Number($('layerX').value),y:Number($('layerY').value),align:$('layerAlign').value,visible:true}}
+function renderLayers(){
+ $('layerList').innerHTML='';$('layerCount').textContent=state.layers.length+' layers';
+ state.layers.forEach((l,i)=>{const item=document.createElement('div');item.className='layerItem';const text=document.createElement('span');text.textContent=(l.type==='text'?'Text':l.type)+' · '+l.text;item.appendChild(text);
+ const vis=document.createElement('button');vis.className='btn small';vis.textContent=l.visible?'Hide':'Show';vis.onclick=()=>{l.visible=!l.visible;renderLayers();renderLayerDom()};item.appendChild(vis);
+ const up=document.createElement('button');up.className='btn small';up.textContent='↑';up.disabled=i===0;up.onclick=()=>{[state.layers[i-1],state.layers[i]]=[state.layers[i],state.layers[i-1]];renderLayers()};item.appendChild(up);
+ const down=document.createElement('button');down.className='btn small';down.textContent='↓';down.disabled=i===state.layers.length-1;down.onclick=()=>{[state.layers[i+1],state.layers[i]]=[state.layers[i],state.layers[i+1]];renderLayers()};item.appendChild(down);
+ const edit=document.createElement('button');edit.className='btn small';edit.textContent='Edit';edit.onclick=()=>{state.selectedLayer=i;$('layerText').value=l.text;$('layerType').value=l.type;$('layerSize').value=l.size;$('layerColor').value=l.color;$('layerBg').value=l.bg;$('layerX').value=l.x;$('layerY').value=l.y;$('layerAlign').value=l.align;$('addLayer').textContent='Update layer'};item.appendChild(edit);
+ const del=document.createElement('button');del.className='btn small danger';del.textContent='×';del.onclick=()=>{state.layers.splice(i,1);state.selectedLayer=null;renderLayers();renderLayerDom()};item.appendChild(del);$('layerList').appendChild(item)});
+ if(!state.layers.length)$('layerList').innerHTML='<p class="note">No layers yet. Add one above.</p>';renderLayerDom();
+}
+function renderLayerDom(){const root=$('layerPreview');root.innerHTML='';state.layers.filter(l=>l.visible).forEach(l=>{const el=document.createElement('div');el.className='previewLayer';el.textContent=l.text;el.style.left=l.x+'%';el.style.top=l.y+'%';el.style.color=l.color;el.style.background=l.type==='text'||l.type==='ticker'?'transparent':l.bg+'dd';el.style.fontSize=Math.max(12,l.size*.55)+'px';el.style.textAlign=l.align;el.style.padding=l.type==='text'?'2px 4px':'8px 12px';root.appendChild(el)})}
+$('addLayer').onclick=()=>{const l=readLayer();if(!l.text){toast('Enter some layer text first.',true);return}if(state.selectedLayer!==null){state.layers[state.selectedLayer]=l;state.selectedLayer=null;$('addLayer').textContent='Add layer'}else state.layers.push(l);renderLayers();toast('Layer updated')};
+$('saveLayout').onclick=()=>{try{localStorage.setItem('stagehand.layout.v2',JSON.stringify(state.layers));toast('Layout saved on this device')}catch(e){toast('Could not save layout.',true)}};
+$('loadLayout').onclick=()=>{try{const a=JSON.parse(localStorage.getItem('stagehand.layout.v2')||'[]');if(!Array.isArray(a))throw Error();state.layers=a;renderLayers();toast('Layout loaded')}catch(e){toast('No saved layout found.',true)}};
+$('applyBanner').onclick=()=>{const text=$('quickBanner').value.trim();if(!text){toast('Enter banner text first.',true);return}state.banner=text;$('bannerPreview').textContent=text;$('bannerPreview').style.display='block';toast('Banner applied')};
+
+/* Platform accounts. */
+const destinations=[
+ {id:'youtube',name:'YouTube',url:'rtmp://a.rtmp.youtube.com/live2',key:'',link:'https://studio.youtube.com'},
+ {id:'twitch',name:'Twitch',url:'rtmp://live.twitch.tv/app',key:'',link:'https://dashboard.twitch.tv/stream-manager'},
+ {id:'facebook',name:'Facebook Live',url:'rtmps://live-api-s.facebook.com:443/rtmp/',key:'',link:'https://www.facebook.com/live/producer'},
+ {id:'custom',name:'Custom RTMP',url:'',key:'',link:''}
+];
+const accountKey='livecastbasts.accounts.v2';
+try{const saved=JSON.parse(localStorage.getItem(accountKey)||'null');if(Array.isArray(saved))saved.forEach(s=>{const d=destinations.find(x=>x.id===s.id);if(d){d.url=s.url||d.url;d.key=s.key||''}})}catch(e){}
+function saveAccounts(){try{localStorage.setItem(accountKey,JSON.stringify(destinations))}catch(e){toast('Could not save account settings.',true)}}
+function renderDestinations(){
+ const root=$('destinations');root.innerHTML='';
+ destinations.filter(d=>d.id!=='custom').forEach(d=>{
+  const card=document.createElement('div');card.className='card';const head=document.createElement('div');head.className='head';const logo=document.createElement('span');logo.className='logo';logo.textContent=d.name[0];const title=document.createElement('b');title.textContent=d.name;head.append(logo,title);card.append(head);
+  const ul=document.createElement('label');ul.textContent='Server URL';const url=document.createElement('input');url.value=d.url;url.autocapitalize='off';url.placeholder='rtmp:// or rtmps://';
+  const kl=document.createElement('label');kl.textContent='Stream key';const key=document.createElement('input');key.type='password';key.value=d.key;key.autocomplete='off';key.placeholder='Paste stream key';
+  const row=document.createElement('div');row.className='row';const save=document.createElement('button');save.className='btn primary';save.textContent='Save';save.onclick=()=>{d.url=url.value.trim();d.key=key.value.trim();saveAccounts();toast('Saved '+d.name)};const show=document.createElement('button');show.className='btn';show.textContent='Show key';show.onclick=()=>{key.type=key.type==='password'?'text':'password';show.textContent=key.type==='password'?'Show key':'Hide key'};row.append(save,show);
+  const link=document.createElement('a');link.href=d.link;link.target='_blank';link.rel='noopener';link.textContent='Open '+d.name+' dashboard';link.style.color='var(--accent)';link.style.fontSize='13px';
+  card.append(ul,url,kl,key,row,link);root.append(card);
+ });
+}
+renderDestinations();
+$('saveCustom').onclick=()=>{const d=destinations.find(x=>x.id==='custom');d.name=$('customName').value.trim()||'Custom RTMP';d.url=$('customUrl').value.trim();d.key=$('customKey').value.trim();saveAccounts();toast('Custom destination saved')};
+function selectedDestination(){return destinations.find(d=>d.key&&d.url)}
+function buildStreamConfig(){const d=selectedDestination();if(!d)return null;return{destination:d.id,server:d.url,streamKey:d.key,title:$('streamTitle').value,description:$('streamDescription').value,resolution:$('resolution').value,fps:Number($('fps').value),orientation:$('orientation').value,source:state.source,layers:state.layers.filter(l=>l.visible),microphone:state.micOn,camera:state.cameraOn}}
+async function startStream(){
+ if(state.streaming)return;
+ const d=selectedDestination();if(!d){toast('Save a destination server and stream key in Accounts first.',true);tab('acc');return}
+ if(!state.running){toast('Start your preview before going live.',true);tab('live');return}
+ const p=plugin('Streaming');
+ if(!p||typeof p.start!=='function'){toast('Streaming engine not installed. Android native RTMP support is still required.',true);$('connectionText').textContent='Native engine unavailable';$('streamBadge').textContent='Not connected';return}
+ try{
+  $('startStream').disabled=true;$('connectionText').textContent='Connecting…';
+  const result=await p.start(buildStreamConfig());
+  if(result?.connected!==true)throw Error(result?.message||'The native streaming engine did not confirm a connection.');
+  state.streaming=true;$('streamBadge').textContent='LIVE';$('streamBadge').className='badge ok';$('connectionText').textContent='Connected';$('startStream').disabled=true;$('endStream').disabled=false;$('previewStatus').textContent='LIVE';toast('Broadcast started');
+ }catch(e){$('connectionText').textContent='Connection failed';toast(e.message||'Could not start stream.',true)}
+ finally{$('startStream').disabled=state.streaming}
+}
+async function endStream(){
+ const p=plugin('Streaming');try{if(p?.stop)await p.stop();}catch(e){toast('Native stop reported an error.',true)}
+ state.streaming=false;$('streamBadge').textContent='Not streaming';$('streamBadge').className='badge';$('connectionText').textContent='Not connected';$('startStream').disabled=false;$('endStream').disabled=true;$('previewStatus').textContent='PREVIEW';toast('Stream ended');
+}
+$('startStream').onclick=startStream;$('stageGo').onclick=()=>{tab('stream');startStream()};$('endStream').onclick=endStream;$('previewStream').onclick=()=>{tab('live');if(!state.running)startPreview()};
+
+/* Twitch IRC read-only chat. */
+function connectTwitch(){
+ const ch=$('twCh').value.trim().replace(/^#/,'').toLowerCase();if(!ch){toast('Enter a Twitch channel name.',true);return}
+ try{state.twitch?.close();const ws=new WebSocket('wss://irc-ws.chat.twitch.tv:443');state.twitch=ws;ws.onopen=()=>{ws.send('PASS SCHMOOPIIE');ws.send('NICK justinfan'+Math.floor(10000+Math.random()*90000));ws.send('JOIN #'+ch);$('chatStatus').textContent='Connected to #'+ch+' (read-only)';toast('Twitch chat connected')};ws.onmessage=e=>{String(e.data).split('\r\n').forEach(line=>{if(line.startsWith('PING'))ws.send('PONG :tmi.twitch.tv')})};ws.onclose=()=>{$('chatStatus').textContent='Chat disconnected'};ws.onerror=()=>toast('Twitch chat connection failed.',true);localStorage.setItem('livecastbasts.twitch',ch)}catch(e){toast('Could not connect to Twitch chat.',true)}
+}
+$('twGo').onclick=connectTwitch;$('twOff').onclick=()=>{state.twitch?.close();state.twitch=null;$('chatStatus').textContent='Chat disconnected'};
+try{$('twCh').value=localStorage.getItem('livecastbasts.twitch')||''}catch(e){}
+
+/* Permission checks and requests. */
+async function requestMedia(kind){
+ try{const s=await navigator.mediaDevices.getUserMedia(kind==='camera'?{video:true}:{audio:true});tracksStop(s);toast(kind+' permission granted');refreshPermissions()}catch(e){toast(kind+' permission unavailable or denied.',true);refreshPermissions()}
+}
+async function refreshPermissions(){
+ for(const [name,id] of [['camera','cameraPermission'],['microphone','micPermission']]){
+  try{const p=await navigator.permissions.query({name});$(id).textContent=p.state;$(id).className='badge '+(p.state==='granted'?'ok':p.state==='denied'?'bad':'')}catch(e){$(id).textContent='Check in device settings'}
+ }
+ const o=plugin('Overlay');if(o?.checkPermission){try{const r=await o.checkPermission();$('overlayPermission').textContent=r.granted?'Allowed':'Not allowed'}catch(e){$('overlayPermission').textContent='Unavailable'}}else $('overlayPermission').textContent='Android plugin needed';
+}
+$('allowCamera').onclick=()=>requestMedia('camera');$('allowMic').onclick=()=>requestMedia('microphone');
+$('allowOverlay').onclick=async()=>{const o=plugin('Overlay');if(!o?.requestPermission){toast('Overlay permission plugin is not available.',true);return}try{await o.requestPermission()}catch(e){toast('Could not open overlay settings.',true)}};
+$('clearLocal').onclick=()=>{if(!confirm('Clear saved stream keys, Twitch channel and saved layer layout from this device?'))return;[accountKey,'livecastbasts.twitch','stagehand.layout.v2'].forEach(k=>localStorage.removeItem(k));toast('Local settings cleared. Reload to reset the account fields.')};
+refreshPermissions();updateSourceText();
+})();
+</script>
+</body>
+</html>
