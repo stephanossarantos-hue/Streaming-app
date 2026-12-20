@@ -88,9 +88,6 @@ jobs:
               raise SystemExit("Could not find Android settings.gradle")
 
           text = settings.read_text()
-          jitpack_groovy = "maven { url 'https://jitpack.io' }"
-          jitpack_kotlin = 'maven { url = uri("https://jitpack.io") }'
-
           if "dependencyResolutionManagement" in text:
               if settings.suffix == ".kts":
                   if "https://jitpack.io" not in text:
@@ -121,6 +118,28 @@ jobs:
               raise SystemExit("Could not find app-level Gradle build file")
 
           g = gradle.read_text()
+
+          if "repositories {" not in g:
+              if gradle.suffix == ".kts":
+                  g += '\nrepositories {\n    maven { url = uri("https://jitpack.io") }\n}\n'
+              else:
+                  g += "\nrepositories {\n    maven { url 'https://jitpack.io' }\n}\n"
+          else:
+              if gradle.suffix == ".kts":
+                  g = re.sub(
+                      r"(repositories\s*\{)",
+                      r'\1\n    maven { url = uri("https://jitpack.io") }',
+                      g,
+                      count=1
+                  )
+              else:
+                  g = re.sub(
+                      r"(repositories\s*\{)",
+                      r"\1\n    maven { url 'https://jitpack.io' }",
+                      g,
+                      count=1
+                  )
+
           dependency = (
               'implementation "com.github.pedroSG94.RootEncoder:library:2.8.2"'
               if gradle.suffix == ".gradle"
