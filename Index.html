@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stagehand Live Studio</title>
+<meta name="claude:search" content="A phone-first live studio called Stagehand. Choose camera, screen or title card as your source, pick a vertical, wide or square frame, add a banner, record video or snap photos, and keep your platform keys handy. Teal on deep blue. Similar to mobile streaming apps like Streamlabs or Prism.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  --bg:#eef4f4;--panel:#fff;--ink:#0f2230;--muted:#546a78;--line:#cfdcdf;--accent:#0b8f84;--onacc:#fff;--rec:#d6342a;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0c1622;--panel:#14233a;--ink:#e8f1f5;--muted:#8fa6b5;--line:#233650;--accent:#2fd3c0;--onacc:#06201c;--rec:#ff5247}}
+:root[data-theme="dark"]{--bg:#0c1622;--panel:#14233a;--ink:#e8f1f5;--muted:#8fa6b5;--line:#233650;--accent:#2fd3c0;--onacc:#06201c;--rec:#ff5247}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 "Trebuchet MS",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+.app{height:100%;display:flex;flex-direction:column}
+.view{flex:1;min-height:0;position:relative}
+.scroll{overflow-y:auto;padding:18px 16px}
+h1{font-size:24px;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.big{display:block;width:100%;max-width:340px;margin:0 auto;font:700 18px inherit;font-family:inherit;padding:16px;border-radius:14px;border:0;background:var(--accent);color:var(--onacc);min-height:52px}
+.sm{font:600 14px inherit;font-family:inherit;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
+
+/* setup */
+#setup{height:100%;overflow-y:auto;padding:22px 16px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;width:100%;max-width:340px}
+.seg button{flex:1;border:0;background:transparent;color:var(--muted);font:600 15px inherit;font-family:inherit;padding:11px 6px;border-radius:9px;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--onacc)}
+.frame{display:flex;align-items:center;justify-content:center;height:250px}
+#shape{border:2px dashed var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:700;font-size:20px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.info{color:var(--muted);font-size:14px;text-align:center;margin:0}
+.tg{display:flex;align-items:center;gap:10px;font-size:15px;min-height:44px}
+.tg input{width:22px;height:22px;accent-color:var(--accent)}
+
+/* stage */
+#stage{position:absolute;inset:0;background:#000}
+canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center}
+.pill{background:rgba(0,0,0,.62);color:#fff;border:0;padding:8px 14px;border-radius:20px;font:600 14px inherit;font-family:inherit;display:flex;gap:8px;align-items:center;min-height:40px}
+.dot{width:10px;height:10px;border-radius:50%;background:#8aa}
+.recording .dot{background:var(--rec);animation:p 1.3s infinite}
+@keyframes p{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.recording .dot{animation:none}}
+.rail{position:absolute;right:10px;top:64px;display:flex;flex-direction:column;gap:12px}
+.rb{width:54px;height:54px;border-radius:16px;border:0;background:rgba(0,0,0,.62);color:#fff;font:600 12px inherit;font-family:inherit;padding:0}
+.rb.on{background:#fff;color:#000}.rb.off{background:var(--rec);color:#fff}
+.ctrl{position:absolute;left:0;right:0;bottom:0;padding:14px 0;display:flex;justify-content:center;align-items:center;gap:28px;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+.shutter{width:70px;height:70px;border-radius:50%;border:4px solid #fff;background:transparent;padding:0;display:flex;align-items:center;justify-content:center}
+.shutter i{display:block;width:50px;height:50px;border-radius:50%;background:var(--rec);transition:all .15s}
+.shutter.on i{width:26px;height:26px;border-radius:6px}
+.snap{width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:rgba(255,255,255,.2);color:#fff;font:600 12px inherit;font-family:inherit;padding:0}
+.bannerbar{position:absolute;left:10px;right:74px;bottom:104px;display:none}
+.bannerbar.show{display:block}
+.bannerbar input{width:100%;font:16px inherit;font-family:inherit;padding:12px;border-radius:10px;border:0;min-height:44px}
+
+/* clips + accounts */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.clip{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;padding:0;text-align:left;color:var(--ink)}
+.clip video,.clip img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#000;pointer-events:none}
+.clip span{display:block;padding:8px 10px;font-size:13px;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card b{font-size:17px}
+.card label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+.card input{width:100%;font:16px inherit;font-family:inherit;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.card a{color:var(--accent);font-size:14px}
+
+.badge{font-size:12px;font-weight:700;padding:4px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:var(--muted);white-space:nowrap}.badge.ok{color:var(--accent);border-color:var(--accent)}.badge.bad{color:var(--rec);border-color:var(--rec)}
+nav{display:flex;border-top:1px solid var(--line);background:var(--panel)}
+nav button{flex:1;border:0;background:transparent;color:var(--muted);font:700 14px inherit;font-family:inherit;min-height:56px;padding:0 2px}
+nav button[aria-selected=true]{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
+
+.toast{position:fixed;z-index:50;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 60px);text-align:center;pointer-events:none}
+.toast span{display:inline-block;background:rgba(0,0,0,.78);color:#fff;padding:7px 14px;border-radius:14px;font-size:14px}
+.toast .err{background:var(--rec)}
+.sheet{display:none;position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.94);padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.sheet.show{display:flex}
+.sheet video,.sheet img{max-width:100%;max-height:68%;border-radius:10px;background:#000}
+.sheet .row{justify-content:center}
+.sheet .sm{background:#fff;color:#000;border:0}
+.hint{color:#bbb;font-size:13px;text-align:center;margin:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="toast" id="toast" role="status"></div>
+<div class="app">
+
+  <section class="view" id="v-live">
+    <div id="setup">
+      <div>
+        <h1 style="text-align:center">Set up your shot</h1>
+        <p class="sub" style="text-align:center">Pick what to show and how to frame it.</p>
+      </div>
+      <div class="seg" id="srcSeg" role="group" aria-label="Source">
+        <button data-v="camera" aria-pressed="true">Camera</button>
+        <button data-v="screen" aria-pressed="false">Screen</button>
+        <button data-v="card" aria-pressed="false">Title card</button>
+      </div>
+      <div class="frame"><div id="shape"></div></div>
+      <div class="seg" id="ratioSeg" role="group" aria-label="Frame shape">
+        <button data-v="v" aria-pressed="true">Vertical</button>
+        <button data-v="w" aria-pressed="false">Wide</button>
+        <button data-v="s" aria-pressed="false">Square</button>
+      </div>
+      <p class="info" id="shapeInfo"></p>
+      <label class="tg"><input type="checkbox" id="mirror" checked> Mirror the front camera</label>
+      <button class="big" id="startBtn">Open the shot</button>
+    </div>
+
+    <div id="stage" hidden>
+      <canvas id="cv" width="720" height="1280"></canvas>
+      <div class="top">
+        <button class="pill" id="backBtn" aria-label="Back to setup">Setup</button>
+        <div class="pill" id="status"><span class="dot"></span><span id="stText">Preview</span><span id="clock">00:00</span></div>
+      </div>
+      <div class="rail">
+        <button class="rb" id="flipBtn" aria-label="Switch camera">Flip</button>
+        <button class="rb" id="micBtn" aria-label="Toggle microphone">Mic</button>
+        <button class="rb" id="holdBtn" aria-label="Show or hide the hold screen">Hold</button>
+        <button class="rb" id="bannerBtn" aria-label="Edit banner">Banner</button>
+        <button class="rb" id="floatBtn" aria-label="Floating preview">Float</button>
+      </div>
+      <div class="bannerbar" id="bannerbar"><input id="bannerIn" type="text" maxlength="40" placeholder="Banner text, e.g. Friday Q&A" aria-label="Banner text"></div>
+      <div class="ctrl">
+        <button class="snap" id="snapBtn" aria-label="Take a photo">Photo</button>
+        <button class="shutter" id="recBtn" aria-label="Start recording"><i></i></button>
+        <span style="width:52px"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="view scroll" id="v-clips" hidden>
+    <h1>Clips</h1>
+    <p class="sub">Videos and photos from this session. They’re lost when you close the page, so share what you want to keep.</p>
+    <p class="sub" id="noClips">Nothing yet. Record or snap from the Live tab.</p>
+    <div class="grid" id="clipGrid"></div>
+  </section>
+
+  <section class="view scroll" id="v-acc" hidden>
+    <h1>Accounts</h1>
+    <p class="sub">Keep your platform details here, then copy them into a streaming app on your phone to go live.</p>
+    <div id="dlist"></div>
+  </section>
+
+  <section class="view scroll" id="v-perm" hidden>
+    <h1>Permissions</h1>
+    <p class="sub">Stagehand only asks when you tap a button here. Your browser shows the final prompt, and you can change your choice any time in its site settings.</p>
+    <button class="big" id="allowAll" style="margin-bottom:16px">Allow camera and mic</button>
+    <div id="plist"></div>
+  </section>
+
+  <nav role="tablist">
+    <button role="tab" data-t="acc" aria-selected="false">Accounts</button>
+    <button role="tab" data-t="live" aria-selected="true">Live</button>
+    <button role="tab" data-t="clips" aria-selected="false">Clips</button>
+    <button role="tab" data-t="perm" aria-selected="false">Permissions</button>
+  </nav>
+</div>
+
+<div class="sheet" id="sheet">
+  <div id="sheetMedia" style="display:contents"></div>
+  <div class="row"><button class="sm" id="shareBtn">Share</button><button class="sm" id="closeBtn">Close</button></div>
+  <p class="hint" id="sheetHint">Press and hold the media to save it if sharing isn’t available.</p>
+</div>
+
+<script>
+(function(){
+  function $(i){return document.getElementById(i)}
+  var cv=$('cv'),ctx=cv.getContext('2d');
+  var vid=document.createElement('video');vid.playsInline=true;vid.muted=true;vid.setAttribute('playsinline','');
+  vid.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';document.body.appendChild(vid);
+  var RATIOS={v:{w:720,h:1280,name:'Vertical',txt:'9:16',tip:'Best for phones and short-form feeds.'},w:{w:1280,h:720,name:'Wide',txt:'16:9',tip:'Best for TV-style streams on YouTube and Twitch.'},s:{w:1000,h:1000,name:'Square',txt:'1:1',tip:'Works well for feeds and group streams.'}};
+  var src='camera',ratio='v',facing='user',camStream=null,micStream=null,scr=null;
+  var running=false,hold=false,banner='',micOn=true,recorder=null,chunks=[],timer=null,t0=0,clips=[],current=null,tT=null;
+
+  function say(t,err){var el=$('toast');el.innerHTML='';if(!t)return;var s=document.createElement('span');if(err)s.className='err';s.textContent=t;el.appendChild(s);clearTimeout(tT);tT=setTimeout(function(){el.innerHTML=''},3500)}
+  function pad(n){return String(n).padStart(2,'0')}
+
+  /* tabs */
+  function tab(t){
+    $('v-live').hidden=t!=='live';$('v-clips').hidden=t!=='clips';$('v-acc').hidden=t!=='acc';$('v-perm').hidden=t!=='perm';
+    document.querySelectorAll('nav button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.t===t)});
+  }
+  document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){tab(b.dataset.t)}});
+
+  /* setup */
+  function seg(id,cb){
+    var box=$(id);box.querySelectorAll('button').forEach(function(b){b.onclick=function(){
+      box.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});cb(b.dataset.v)}});
+  }
+  function paintShape(){
+    var r=RATIOS[ratio],q=r.w/r.h,w,h;
+    if(q>1){w=240;h=240/q}else{h=150+(q===1?0:60);w=h*q}
+    var s=$('shape');s.style.width=w+'px';s.style.height=h+'px';s.textContent=r.txt;
+    $('shapeInfo').textContent=r.name+' frame. '+r.tip;
+  }
+  seg('srcSeg',function(v){src=v;$('mirror').parentNode.hidden=v!=='camera'});
+  seg('ratioSeg',function(v){ratio=v;paintShape()});
+  paintShape();
+
+  /* capture */
+  async function getCam(){
+    if(camStream)camStream.getTracks().forEach(function(t){t.stop()});
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false});
+    vid.srcObject=camStream;await vid.play();
+  }
+  function stopTracks(){
+    [camStream,scr].forEach(function(s){if(s)s.getTracks().forEach(function(t){t.stop()})});camStream=null;scr=null;vid.srcObject=null;
+  }
+
+  $('startBtn').onclick=async function(){
+    var md=navigator.mediaDevices;
+    if(src==='camera'){
+      if(!md||!md.getUserMedia){say('This browser can’t use the camera.',true);return}
+      try{await getCam()}catch(e){say('Camera blocked. Allow camera access in browser settings, then try again.',true);return}
+    }else if(src==='screen'){
+      if(!md||!md.getDisplayMedia){say('Phones usually can’t share their screen from a browser. Try Camera or Title card, or use a computer.',true);return}
+      try{scr=await md.getDisplayMedia({video:true,audio:false});vid.srcObject=scr;await vid.play();scr.getVideoTracks()[0].addEventListener('ended',closeShot)}
+      catch(e){say('Screen sharing was cancelled.',true);return}
+    }
+    if(!micStream&&md&&md.getUserMedia){try{micStream=await md.getUserMedia({audio:true})}catch(e){say('Mic unavailable. Video still works.',true)}}
+    var r=RATIOS[ratio];cv.width=r.w;cv.height=r.h;
+    $('flipBtn').hidden=src!=='camera';
+    syncMic();$('setup').hidden=true;$('stage').hidden=false;
+    if(!running){running=true;draw()}
+  };
+
+  function closeShot(){
+    if(recorder&&recorder.state==='recording')recorder.stop();
+    running=false;stopTracks();hold=false;$('holdBtn').className='rb';
+    $('stage').hidden=true;$('setup').hidden=false;
+  }
+  $('backBtn').onclick=closeShot;
+
+  /* drawing */
+  function draw(){
+    if(!running)return;
+    var W=cv.width,H=cv.height,u=Math.min(W,H)/720;
+    ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+    if(hold){
+      ctx.fillStyle='#10263a';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.textAlign='center';
+      ctx.font='700 '+Math.round(72*u)+'px system-ui,sans-serif';ctx.fillText('Be right back',W/2,H/2);
+      ctx.font='400 '+Math.round(34*u)+'px system-ui,sans-serif';ctx.fillStyle='#9fb6c6';ctx.fillText('Back in a few minutes',W/2,H/2+60*u);
+    }else if(src==='card'){
+      var g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#0b3b4a');g.addColorStop(1,'#10263a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='700 '+Math.round(64*u)+'px system-ui,sans-serif';
+      ctx.fillText(banner||'Your title here',W/2,H/2,W-80*u);
+      ctx.font='400 '+Math.round(32*u)+'px system-ui,sans-serif';ctx.fillStyle='#8fd9cf';ctx.fillText('Starting soon',W/2,H/2+56*u);
+    }else if(vid.videoWidth){
+      var s=Math.max(W/vid.videoWidth,H/vid.videoHeight),w=vid.videoWidth*s,h=vid.videoHeight*s;
+      ctx.save();if(src==='camera'&&facing==='user'&&$('mirror').checked){ctx.translate(W,0);ctx.scale(-1,1)}
+      ctx.drawImage(vid,(W-w)/2,(H-h)/2,w,h);ctx.restore();
+      if(banner){
+        ctx.font='700 '+Math.round(44*u)+'px system-ui,sans-serif';ctx.textAlign='left';
+        var tw=Math.min(ctx.measureText(banner).width,W-120*u),y=H*0.76,bh=84*u;
+        ctx.fillStyle='rgba(8,24,36,.75)';ctx.fillRect(30*u,y,tw+60*u,bh);
+        ctx.fillStyle='#2fd3c0';ctx.fillRect(30*u,y,10*u,bh);
+        ctx.fillStyle='#fff';ctx.fillText(banner,60*u,y+58*u,W-120*u);
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+
+  /* controls */
+  $('flipBtn').onclick=async function(){
+    facing=facing==='user'?'environment':'user';
+    try{await getCam()}catch(e){facing=facing==='user'?'environment':'user';say('Couldn’t switch cameras.',true)}
+  };
+  function syncMic(){var b=$('micBtn');b.textContent=micOn?'Mic':'Muted';b.className='rb'+(micOn?'':' off');if(micStream)micStream.getAudioTracks().forEach(function(t){t.enabled=micOn})}
+  $('micBtn').onclick=function(){micOn=!micOn;syncMic();say(micOn?'Mic on':'Mic muted')};
+  $('holdBtn').onclick=function(){hold=!hold;$('holdBtn').className='rb'+(hold?' on':'');say(hold?'Hold screen showing':'Hold screen hidden')};
+  $('bannerBtn').onclick=function(){var b=$('bannerbar');b.classList.toggle('show');$('bannerBtn').className='rb'+(b.classList.contains('show')?' on':'');if(b.classList.contains('show'))$('bannerIn').focus()};
+  $('bannerIn').oninput=function(){banner=this.value};
+
+  /* record + photo */
+  function setRec(on){$('recBtn').classList.toggle('on',on);$('status').classList.toggle('recording',on);$('stText').textContent=on?'Recording':'Preview';$('recBtn').setAttribute('aria-label',on?'Stop recording':'Start recording');if(!on)$('clock').textContent='00:00'}
+  $('recBtn').onclick=function(){
+    if(recorder&&recorder.state==='recording'){recorder.stop();return}
+    try{
+      var tracks=cv.captureStream(30).getTracks();if(micStream)tracks=tracks.concat(micStream.getAudioTracks());
+      var types=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/mp4','video/webm'];
+      var mime=types.filter(function(t){return window.MediaRecorder&&MediaRecorder.isTypeSupported(t)})[0];
+      recorder=new MediaRecorder(new MediaStream(tracks),mime?{mimeType:mime}:undefined);
+    }catch(e){say('Recording isn’t supported in this browser.',true);return}
+    chunks=[];var rec=recorder;
+    rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
+    rec.onstop=function(){
+      clearInterval(timer);setRec(false);
+      var b=new Blob(chunks,{type:rec.mimeType||'video/webm'});
+      addClip(b,'video',Math.floor((Date.now()-t0)/1000));say('Saved to Clips');
+    };
+    rec.start(1000);t0=Date.now();setRec(true);
+    timer=setInterval(function(){var s=Math.floor((Date.now()-t0)/1000);$('clock').textContent=pad(Math.floor(s/60))+':'+pad(s%60)},500);
+  };
+  $('snapBtn').onclick=function(){
+    cv.toBlob(function(b){if(b){addClip(b,'photo',0);say('Photo saved to Clips')}else say('Couldn’t take the photo.',true)},'image/png');
+  };
+
+  /* clips */
+  function addClip(blob,kind,secs){
+    var c={blob:blob,kind:kind,url:URL.createObjectURL(blob),label:kind==='video'?'Video '+Math.floor(secs/60)+':'+pad(secs%60):'Photo'};
+    clips.unshift(c);renderClips();
+  }
+  function renderClips(){
+    var g=$('clipGrid');g.innerHTML='';$('noClips').hidden=clips.length>0;
+    clips.forEach(function(c){
+      var b=document.createElement('button');b.className='clip';
+      var m=document.createElement(c.kind==='video'?'video':'img');m.src=c.url;if(c.kind==='video'){m.muted=true;m.preload='metadata';m.playsInline=true}else m.alt='';
+      var s=document.createElement('span');s.textContent=c.label;b.appendChild(m);b.appendChild(s);
+      b.onclick=function(){openClip(c)};g.appendChild(b);
+    });
+  }
+  function openClip(c){
+    current=c;var box=$('sheetMedia');box.innerHTML='';
+    var m=document.createElement(c.kind==='video'?'video':'img');m.src=c.url;
+    if(c.kind==='video'){m.controls=true;m.playsInline=true}else m.alt='Photo';
+    box.appendChild(m);$('sheet').classList.add('show');
+  }
+  $('closeBtn').onclick=function(){var v=$('sheetMedia').querySelector('video');if(v)v.pause();$('sheet').classList.remove('show')};
+  $('shareBtn').onclick=async function(){
+    if(!current)return;
+    try{
+      var t=current.blob.type,ext=t.indexOf('mp4')>-1?'mp4':(t.indexOf('png')>-1?'png':'webm');
+      var f=new File([current.blob],'stagehand.'+ext,{type:t});
+      if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});
+      else say('Sharing isn’t available here. Press and hold to save.',true);
+    }catch(e){}
+  };
+
+  /* permissions */
+  var pipVid=null;
+  function setBadge(id,text,cls){var b=$('b-'+id);if(b){b.textContent=text;b.className='badge '+(cls||'')}}
+  function media(){return navigator.mediaDevices||null}
+  async function askCam(){
+    if(!media()){say('This browser can’t use the camera.',true);return}
+    try{var s=await media().getUserMedia({video:true});s.getTracks().forEach(function(t){t.stop()});say('Camera allowed')}
+    catch(e){setBadge('camera','Blocked','bad');say(e&&e.name==='NotFoundError'?'No camera found on this device.':'Camera blocked. Allow it in your browser’s site settings, then try again.',true)}
+    refresh();
+  }
+  async function askMic(){
+    if(!media()){say('This browser can’t use the microphone.',true);return}
+    try{var s=await media().getUserMedia({audio:true});s.getTracks().forEach(function(t){t.stop()});say('Microphone allowed')}
+    catch(e){setBadge('microphone','Blocked','bad');say(e&&e.name==='NotFoundError'?'No microphone found on this device.':'Microphone blocked. Allow it in your browser’s site settings, then try again.',true)}
+    refresh();
+  }
+  async function askScreen(){
+    if(!media()||!media().getDisplayMedia){say('Screen sharing isn’t supported on this device.',true);return}
+    try{var s=await media().getDisplayMedia({video:true});s.getTracks().forEach(function(t){t.stop()});say('Screen sharing works on this device')}
+    catch(e){say('Screen sharing was cancelled.',true)}
+  }
+  async function askFloat(){
+    if(!document.pictureInPictureEnabled){say('Floating preview isn’t supported on this device.',true);return}
+    try{
+      if(document.pictureInPictureElement){await document.exitPictureInPicture();return}
+      if(!running){say('Open a shot on the Live tab first, then try again.',true);return}
+      if(!pipVid){pipVid=document.createElement('video');pipVid.muted=true;pipVid.playsInline=true;pipVid.srcObject=cv.captureStream(30)}
+      await pipVid.play();await pipVid.requestPictureInPicture();
+    }catch(e){say('Couldn’t open the floating preview.',true)}
+  }
+  var PERMS=[
+    {id:'camera',name:'Camera',btn:'Allow camera',why:'Shows your shot and lets you record video.',ask:askCam},
+    {id:'microphone',name:'Microphone',btn:'Allow microphone',why:'Adds your voice to recordings.',ask:askMic},
+    {id:'screen',name:'Screen sharing',btn:'Test screen sharing',why:'Needed for the Screen source. Browsers ask every time you start, so it can’t be approved ahead.',ask:askScreen},
+    {id:'float',name:'Floating preview',btn:'Try floating preview',why:'Keeps a small preview window on top of other apps. A web page can’t draw over other apps directly, so this is the closest overlay.',ask:askFloat}
+  ];
+  PERMS.forEach(function(p){
+    var c=document.createElement('div');c.className='card';
+    c.innerHTML='<div class="row" style="margin:0;justify-content:space-between"><b></b><span class="badge" id="b-'+p.id+'"></span></div><p class="sub" style="margin:8px 0 0"></p><div class="row"><button class="sm"></button></div>';
+    c.querySelector('b').textContent=p.name;c.querySelector('p').textContent=p.why;
+    var b=c.querySelector('button');b.textContent=p.btn;b.onclick=p.ask;$('plist').appendChild(c);
+  });
+  function refresh(){
+    ['camera','microphone'].forEach(function(n){
+      if(!navigator.permissions||!navigator.permissions.query){setBadge(n,'Not asked yet');return}
+      navigator.permissions.query({name:n}).then(function(s){
+        var m={granted:['Allowed','ok'],denied:['Blocked','bad'],prompt:['Not asked yet','']}[s.state]||['Not asked yet',''];
+        setBadge(n,m[0],m[1]);s.onchange=refresh;
+      }).catch(function(){setBadge(n,'Not asked yet')});
+    });
+    var ds=media()&&media().getDisplayMedia;setBadge('screen',ds?'Asks each time':'Not supported',ds?'':'bad');
+    setBadge('float',document.pictureInPictureEnabled?'Available':'Not supported',document.pictureInPictureEnabled?'ok':'bad');
+    $('floatBtn').hidden=!document.pictureInPictureEnabled;
+  }
+  $('floatBtn').onclick=askFloat;
+  $('allowAll').onclick=async function(){await askCam();await askMic()};
+  refresh();
+
+  /* accounts */
+  var KEY='stagehand.accounts.v1';
+  var dests=[
+    {n:'YouTube',u:'rtmp://a.rtmp.youtube.com/live2',k:'',l:'https://studio.youtube.com'},
+    {n:'Twitch',u:'rtmp://live.twitch.tv/app',k:'',l:'https://dashboard.twitch.tv/stream-manager'},
+    {n:'Facebook',u:'rtmps://live-api-s.facebook.com:443/rtmp/',k:'',l:'https://www.facebook.com/live/producer'},
+    {n:'Other (Kick, X, TikTok…)',u:'',k:'',l:''}
+  ];
+  try{var sv=JSON.parse(localStorage.getItem(KEY)||'null');if(Array.isArray(sv)&&sv.length===dests.length)dests=sv}catch(e){}
+  function persist(){try{localStorage.setItem(KEY,JSON.stringify(dests))}catch(e){}}
+  function copy(text,label){
+    if(!text){say('Nothing to copy yet.',true);return}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){say(label+' copied')},function(){say('Copy isn’t available. Select the text instead.',true)})}
+    else say('Copy isn’t available. Select the text instead.',true);
+  }
+  dests.forEach(function(d){
+    var c=document.createElement('div');c.className='card';
+    c.innerHTML='<b></b><label>Server URL</label><input type="text" class="u" autocapitalize="off" autocomplete="off" placeholder="rtmp://…"><label>Stream key</label><input type="password" class="k" autocomplete="off" placeholder="Paste your stream key"><div class="row"><button class="sm cu">Copy server</button><button class="sm ck">Copy key</button></div>';
+    c.querySelector('b').textContent=d.n;
+    var u=c.querySelector('.u'),k=c.querySelector('.k');u.value=d.u;k.value=d.k;
+    u.oninput=function(){d.u=u.value.trim();persist()};k.oninput=function(){d.k=k.value.trim();persist()};
+    c.querySelector('.cu').onclick=function(){copy(d.u,'Server')};c.querySelector('.ck').onclick=function(){copy(d.k,'Key')};
+    if(d.l){var a=document.createElement('a');a.href=d.l;a.target='_blank';a.rel='noopener';a.textContent='Find your stream key';c.querySelector('.row').appendChild(a)}
+    $('dlist').appendChild(c);
+  });
+  var n=document.createElement('p');n.className='sub';n.textContent='Keys stay in this browser only. Never share them. Reset a key on the platform if it leaks.';$('dlist').appendChild(n);
+})();
+</script>
+</body>
+</html>
