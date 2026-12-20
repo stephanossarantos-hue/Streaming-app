@@ -1,6 +1,7 @@
 name: Build LiveCastBasts APK
 
 on:
+
   workflow_dispatch:
   push:
     branches:
@@ -83,7 +84,6 @@ jobs:
           settings = Path("android/settings.gradle")
           if not settings.exists():
               settings = Path("android/settings.gradle.kts")
-
           if not settings.exists():
               raise SystemExit("Could not find Android settings.gradle")
 
@@ -118,7 +118,6 @@ jobs:
               raise SystemExit("Could not find app-level Gradle build file")
 
           g = gradle.read_text()
-
           if "repositories {" not in g:
               if gradle.suffix == ".kts":
                   g += '\nrepositories {\n    maven { url = uri("https://jitpack.io") }\n}\n'
