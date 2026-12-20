@@ -29,11 +29,10 @@ jobs:
           }
 
       - name: Set up Node.js
-  uses: actions/setup-node@v4
-  with:
-    node-version: "20"
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
 
-    
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -109,8 +108,6 @@ jobs:
                       count=1
                   )
           else:
-              # Capacitor's generated project normally uses dependencyResolutionManagement.
-              # Add a repository block if the template does not provide one.
               if settings.suffix == ".kts":
                   text += '\n\ndependencyResolutionManagement {\n    repositories {\n        google()\n        mavenCentral()\n        maven { url = uri("https://jitpack.io") }\n    }\n}\n'
               else:
@@ -206,7 +203,6 @@ jobs:
                   radius=int(size * 0.19),
                   fill=(54, 199, 181, 255)
               )
-              # Simple white broadcast mark.
               cx, cy = size // 2, size // 2
               r = int(size * 0.10)
               draw.ellipse((cx-r, cy-r, cx+r, cy+r), fill=(8, 35, 31, 255))
